@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "terraagent"
+version = "0.1.0"
+description = "Conversational scientific data agent for NASA Earthdata on Fly.io Sprites"
+readme = "docs/mvp/README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "pydantic>=2.10.0,<3.0.0",
+    "httpx>=0.28.0,<0.30.0",
+    "earthaccess>=0.12.0,<2.0.0",
+    "harmony-py>=1.0.0,<2.0.0",
+    "mcp>=1.2.0,<2.0.0",
+    "xarray>=2024.10.0",
+    "rasterio>=1.4.0",
+    "rioxarray>=0.18.0",
+    "geopandas>=1.0.0",
+    "shapely>=2.0.0",
+    "pandas>=2.2.0",
+    "numpy>=2.0.0,<3.0.0",
+    "netCDF4>=1.7.0",
+    "h5py>=3.12.0",
+    "pystac-client>=0.8.0",
+    "python-dotenv>=1.0.1",
+    "cryptography>=43.0.0",
+    "boto3>=1.35.0",
+    "zarr>=2.18.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["services*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+exclude = [".venv", "apps/web", "elephant-goldfish-model", "runs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+    "live: opt-in live integration tests hitting real NASA/Fly endpoints (never run by default)",
+]

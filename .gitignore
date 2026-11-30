@@ -1,0 +1,68 @@
+# Environment and secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+.terraagent_secrets.env
+*.secrets.env
+.netrc
+_netrc
+*.pem
+*.key
+*.p12
+*.pfx
+cookies.txt
+*.cookie
+
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Frontend dependencies, build output, and TypeScript build cache
+node_modules/
+apps/web/dist/
+*.tsbuildinfo
+
+# Runtime state, databases, backups, and logs
+runs/
+backups/
+tmp/
+.sprites/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+*.log
+
+# Scientific satellite data and generated raster/grid artifacts
+*.h5
+*.he5
+*.hdf
+*.hdf5
+*.nc
+*.nc4
+*.tif
+*.tiff
+*.zarr/
+
+# Unrelated external review harness and generated review reports
+elephant-goldfish-model/
+comprehension_report.md
+consolidated_review_report.md
+critic_report.md
+goldfish_review_report.md
+implementation_readiness_report.md
+intermediate_zoom_out_report.md
+zoom_out_report.md

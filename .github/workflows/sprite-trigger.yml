@@ -1,0 +1,111 @@
+name: TerraAgent Manual Automation
+
+# Manual dispatch ONLY. Recurring `schedule:` MUST remain disabled until explicit approval.
+on:
+  workflow_dispatch:
+    inputs:
+      task_type:
+        description: "Bounded operation to invoke on existing Sprite"
+        required: true
+        type: choice
+        default: "health_check"
+        options:
+          - health_check
+          - trigger_schedule
+      schedule_id:
+        description: "Existing TerraAgent schedule ID (required for trigger_schedule)"
+        required: false
+        type: string
+        default: ""
+      idempotency_key:
+        description: "Optional UUID v4 reused across retries (auto-generated if omitted)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  invoke_sprite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate inputs and check Sprite readiness
+        id: wake
+        env:
+          SPRITE_BASE_URL: ${{ secrets.SPRITE_TRIGGER_URL || 'https://terragent-b6zq4.sprites.app' }}
+          SPRITE_API_TOKEN: ${{ secrets.SPRITE_API_TOKEN || secrets.FLY_API_TOKEN }}
+          TASK_TYPE: ${{ inputs.task_type }}
+          SCHEDULE_ID: ${{ inputs.schedule_id }}
+          USER_IDEM_KEY: ${{ inputs.idempotency_key }}
+        run: |
+          set -euo pipefail
+          BASE="${SPRITE_BASE_URL%/}"
+          BASE="${BASE%/trigger}"
+          echo "base_url=${BASE}" >> "$GITHUB_OUTPUT"
+
+          if [ "${TASK_TYPE}" = "trigger_schedule" ]; then
+            if ! [[ "${SCHEDULE_ID}" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
+              echo "Invalid or missing schedule_id for trigger_schedule" >&2
+              exit 1
+            fi
+          fi
+          if [ -n "${USER_IDEM_KEY}" ]; then
+            if ! [[ "${USER_IDEM_KEY}" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$ ]]; then
+              echo "Invalid idempotency_key (expected UUID v4)" >&2
+              exit 1
+            fi
+          fi
+
+          AUTH_ARGS=()
+          if [ -n "${SPRITE_API_TOKEN:-}" ]; then
+            AUTH_ARGS=(-H "Authorization: Bearer ${SPRITE_API_TOKEN}")
+          fi
+
+          # Poll Sprite /health with bounded retries so a sleeping Sprite can wake cleanly
+          for attempt in 1 2 3 4 5 6; do
+            BODY=$(curl -sS --max-time 15 "${AUTH_ARGS[@]}" "${BASE}/health" || true)
+            if echo "${BODY}" | grep -q '"status":"ok"'; then
+              echo "Sprite ready on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Sprite failed to reach ready /health state after 6 attempts" >&2
+          exit 1
+
+      - name: Dispatch authenticated idempotent automation task
+        if: inputs.task_type == 'trigger_schedule'
+        env:
+          BASE_URL: ${{ steps.wake.outputs.base_url }}
+          TRIGGER_SHARED_SECRET: ${{ secrets.TERRAAGENT_AUTOMATION_SECRET || secrets.TRIGGER_SHARED_SECRET }}
+          SPRITE_API_TOKEN: ${{ secrets.SPRITE_API_TOKEN || secrets.FLY_API_TOKEN }}
+          SCHEDULE_ID: ${{ inputs.schedule_id }}
+          USER_IDEM_KEY: ${{ inputs.idempotency_key }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TRIGGER_SHARED_SECRET:-}" ]; then
+            echo "Missing TERRAAGENT_AUTOMATION_SECRET / TRIGGER_SHARED_SECRET" >&2
+            exit 1
+          fi
+          IDEM_KEY="${USER_IDEM_KEY:-$(cat /proc/sys/kernel/random/uuid)}"
+          RUN_KEY="gha-${GITHUB_RUN_ID}-${SCHEDULE_ID}"
+          FIRED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          AUTH_ARGS=()
+          if [ -n "${SPRITE_API_TOKEN:-}" ]; then
+            AUTH_ARGS=(-H "Authorization: Bearer ${SPRITE_API_TOKEN}")
+          fi
+
+          # Retries reuse the same X-Trigger-Secret and X-Idempotency-Key so retries never duplicate work
+          RESP=$(curl --fail-with-body -sS --max-time 20 \
+            --retry 3 --retry-delay 5 --retry-all-errors \
+            -X POST "${BASE_URL}/trigger" \
+            "${AUTH_ARGS[@]}" \
+            -H "Content-Type: application/json" \
+            -H "X-Trigger-Secret: ${TRIGGER_SHARED_SECRET}" \
+            -H "X-Idempotency-Key: ${IDEM_KEY}" \
+            -d "{\"schedule_id\":\"${SCHEDULE_ID}\",\"run_key\":\"${RUN_KEY}\",\"fired_at\":\"${FIRED_AT}\"}")
+
+          RUN_ID=$(python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d.get("run_id"); print(d["run_id"])' <<< "${RESP}")
+          echo "Accepted run_id=${RUN_ID}" >> "$GITHUB_STEP_SUMMARY"

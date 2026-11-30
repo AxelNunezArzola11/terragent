@@ -1,0 +1,32 @@
+{
+  "id": "vegetation_ndvi",
+  "version": "0.1.0",
+  "collections": [
+    "C2631828309-LPCLOUD",
+    "C2519127613-LPCLOUD",
+    "C2565807736-LPCLOUD",
+    "C2763268451-LPCLOUD",
+    "MCD19A3CMG",
+    "VIP30"
+  ],
+  "variables": [
+    "NDVI",
+    "EVI",
+    "VI_QA"
+  ],
+  "inputs": [
+    "netcdf",
+    "hdf",
+    "geotiff"
+  ],
+  "outputs": [
+    "netcdf",
+    "geotiff",
+    "json",
+    "csv",
+    "geojson",
+    "zarr"
+  ],
+  "requires_qa": true,
+  "description": "Vertical-slice vegetation index processor preserving units, scale/offset, fill values, QA flags, CRS, and provenance."
+}

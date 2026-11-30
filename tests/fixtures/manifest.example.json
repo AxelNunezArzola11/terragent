@@ -1,0 +1,21 @@
+{
+  "job_id": "job-example001",
+  "user_id": "demo-user",
+  "collection_id": "C2565807736-LPCLOUD",
+  "granule_ids": [
+    "G3066698215-LPCLOUD"
+  ],
+  "tool_versions": {
+    "earthaccess": "0.16.0",
+    "vegetation_ndvi": "0.1.0"
+  },
+  "parameters": {
+    "bbox": [-98.55, 15.66, -93.87, 18.67],
+    "time_start": "2024-08-01T00:00:00Z",
+    "time_end": "2024-08-31T23:59:59Z"
+  },
+  "checksums": {
+    "MCD19A3CMG.A2024214.061.hdf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "created_at": "2026-11-27T00:00:00Z"
+}
